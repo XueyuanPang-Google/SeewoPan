@@ -1,0 +1,124 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/build.yml"
+      - "lib/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Build universal APK
+        run: flutter build apk --release
+
+      - name: Build split APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/*.apk out/
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SeewoPan-android-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release --no-tree-shake-icons
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $src = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $src)) { throw "missing $src" }
+          Compress-Archive -Path "$src\*" -DestinationPath "SeewoPan-windows-x64.zip" -Force
+          Get-Item SeewoPan-windows-x64.zip | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SeewoPan-windows-x64
+          path: SeewoPan-windows-x64.zip
+          if-no-files-found: error
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release --no-tree-shake-icons
+
+      - name: Package
+        run: |
+          cd build/web && zip -r ../../SeewoPan-web.zip . && cd ../..
+          ls -lh SeewoPan-web.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SeewoPan-web
+          path: SeewoPan-web.zip
+          if-no-files-found: error
