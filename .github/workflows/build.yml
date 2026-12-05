@@ -42,10 +42,10 @@ jobs:
         run: flutter pub get
 
       - name: Build universal APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Build split APKs
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --no-tree-shake-icons --split-per-abi
 
       - name: Collect APKs
         run: |
@@ -61,7 +61,7 @@ jobs:
 
   windows:
     name: Windows x64
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
